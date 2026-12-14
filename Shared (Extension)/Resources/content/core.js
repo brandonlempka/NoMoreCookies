@@ -355,6 +355,11 @@ window.NMC = (function () {
         if (off && state.unlocked) {
             html.classList.remove("nmc-unlocked");
             state.unlocked = false;
+        } else if (state.unlocked) {
+            /* toggle(…, true), not add(): add() rewrites the attribute even
+               when the class is already there, and the class guard in
+               main.js would then see its own write and loop. */
+            html.classList.toggle("nmc-unlocked", true);
         }
     }
 

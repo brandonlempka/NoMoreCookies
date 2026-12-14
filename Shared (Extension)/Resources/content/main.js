@@ -46,32 +46,58 @@
         try {
             get = api.storage.local.get(null);
         } catch (e) {
+            get = null;
+        }
+        if (!get || typeof get.then !== "function") {
+            standDown();
             return Promise.resolve();
         }
-        if (!get || typeof get.then !== "function") return Promise.resolve();
 
         return get
             .then(function (stored) {
                 state.settings = merge(stored);
-                return state.isTop ? location.hostname : topHost();
+                /* Nothing is excused, so which site this is cannot matter. */
+                if (state.isTop || !state.settings.allowlist.length) return location.hostname;
+                return topHost();
             })
             .then(function (host) {
-                state.host = host || location.hostname;
-                state.allowed = !isAllowlisted(state.host, state.settings.allowlist);
+                state.host = host;
+                state.allowed = !isAllowlisted(host, state.settings.allowlist);
                 state.settingsReady = true;
                 NMC.applyClasses();
                 if (!state.allowed || !state.settings.enabled) NMC.restoreAll();
             })
-            .catch(function () {
-                state.settingsReady = true;
-            });
+            .catch(standDown);
     }
 
-    /* A sub-frame cannot see the top-level hostname cross-origin, but the
-       background script can, so the allowlist still covers embedded frames. */
+    /* Settings we could not read, or a frame that cannot tell which site
+       it is on, mean a pause or an exclusion cannot be honoured. Fail
+       closed: do nothing to this frame rather than everything. A later
+       settings change that reads cleanly turns it back on. */
+    function standDown() {
+        state.allowed = false;
+        state.settingsReady = true;
+        NMC.applyClasses();
+        NMC.restoreAll();
+    }
+
+    /* A sub-frame cannot read the top-level hostname cross-origin. WebKit
+       and Chromium hand it over anyway as the last ancestorOrigins entry;
+       failing that, the background script can read it off the tab. Never
+       fall back to this frame's own host: an embed's host is not on the
+       user's list, so that guess would switch us on inside an excused
+       site. No answer rejects, and refreshContext stands down. */
     function topHost() {
+        try {
+            var ao = location.ancestorOrigins;
+            var h = ao && ao.length ? new URL(ao[ao.length - 1]).hostname : "";
+            if (h) return Promise.resolve(h);
+        } catch (e) {
+            /* opaque ("null") origin: ask the background script */
+        }
         return NMC.send({ type: "nmc:tophost" }).then(function (res) {
-            return (res && res.host) || location.hostname;
+            if (!res || !res.host) throw new Error("top host unknown");
+            return res.host;
         });
     }
 
@@ -132,6 +158,36 @@
                 attributes: true,
                 attributeFilter: ["style", "class", "open", "hidden", "aria-modal", "aria-hidden"]
             });
+        } catch (e) {
+            /* ignore */
+        }
+    }
+
+    /* The gating classes live on <html>, which the page owns too. React 19
+       strips every attribute off <html> and <body> when a hydration error
+       makes it fall back to a client render (Next.js App Router sites, Best
+       Buy among them), and plenty of sites assign documentElement.className
+       outright. Losing "nmc-off" quietly re-arms every cosmetic rule on a
+       paused or excused site, and nothing would put it back until the next
+       settings change. So put the classes back whenever they go missing.
+
+       applyClasses() only writes when something is actually wrong, so its
+       own fix-up produces one more record and then goes quiet. The cap is
+       for a page that fights back by rewriting the attribute every time. */
+    function guardClasses() {
+        var html = document.documentElement;
+        if (!html) return;
+
+        var fixes = 0;
+        var mo = new MutationObserver(function () {
+            if (!state.settingsReady) return;
+            var before = html.className;
+            NMC.applyClasses();
+            if (html.className !== before && ++fixes > 50) mo.disconnect();
+        });
+
+        try {
+            mo.observe(html, { attributes: true, attributeFilter: ["class"] });
         } catch (e) {
             /* ignore */
         }
@@ -220,7 +276,16 @@
     }
 
     try {
-        api.runtime.onMessage.addListener(onMessage);
+        /* sendResponse plus `return true` rather than a returned promise:
+           Safari takes either, Chromium only reliably takes this one. */
+        api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+            var result = onMessage(msg);
+            if (!result || typeof result.then !== "function") return false;
+            result.then(sendResponse, function () {
+                sendResponse(null);
+            });
+            return true;
+        });
     } catch (e) {
         /* ignore */
     }
@@ -256,6 +321,7 @@
     });
 
     startObserver();
+    guardClasses();
     startEventTriggers();
 
     whenBody(function () {

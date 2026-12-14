@@ -103,7 +103,7 @@ async function syncNetwork() {
  * Messaging
  * ---------------------------------------------------------------- */
 
-api.runtime.onMessage.addListener((msg, sender) => {
+function handleMessage(msg, sender) {
     if (!msg || !msg.type) return;
 
     switch (msg.type) {
@@ -142,6 +142,15 @@ api.runtime.onMessage.addListener((msg, sender) => {
         case "nmc:sync":
             return syncNetwork().then(() => ({ ok: true }));
     }
+}
+
+/* Safari honours a promise returned from onMessage; Chromium only reliably
+   honours sendResponse plus `return true`. That form works in both. */
+api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    const result = handleMessage(msg, sender);
+    if (!result || typeof result.then !== "function") return false;
+    result.then(sendResponse, () => sendResponse(null));
+    return true;
 });
 
 api.tabs.onRemoved.addListener((tabId) => counts.delete(tabId));

@@ -169,6 +169,24 @@ xcodebuild -scheme "NoMoreCookies (macOS)" -configuration Debug -destination 'pl
 Website access matters more than it sounds: with per-site permission, Safari
 prompts on every new domain and the banner wins the race while you decide.
 
+### Chrome / Helium / other Chromium browsers
+
+The same sources build for Chromium; only the manifest differs (a service
+worker instead of `background.scripts`, PNG toolbar icons instead of the
+Safari template SVG), and the build script derives it from the Safari one.
+
+```bash
+scripts/build-chrome.sh        # → build/chrome/
+```
+
+1. Open `chrome://extensions` and switch on **Developer mode**.
+2. **Load unpacked** → pick `build/chrome`.
+3. After a rebuild, press ↻ on the extension's card.
+
+One Chromium difference: the background service worker can be suspended when
+idle, which resets the in-memory per-tab tally behind the toolbar badge. It is
+cosmetic; the next hide on the page repaints it.
+
 ---
 
 ## Layout
@@ -187,6 +205,8 @@ Shared (Extension)/Resources/
 │   └── dnr-tracking.json    analytics, session replay, pixels
 ├── popup.html/.css/.js      control panel
 └── images/                  extension + toolbar icons
+
+scripts/build-chrome.sh      Chromium build → build/chrome/
 ```
 
 `content/core.js` carries a hand-copy of `DEFAULTS` because content scripts

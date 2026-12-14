@@ -17,6 +17,13 @@
  *   .nmc-off-ads      sticky ad rails and interstitials
  *   .nmc-off-login    sign-in / registration walls
  *   .nmc-unlocked     JS hid a modal, so give scrolling back
+ *
+ * Every hide list ends in :not(body). Sites hang state classes off <body>
+ * that contain the very words these substring selectors look for — Best
+ * Buy's mobile site sets body.upper-smart-banner-sticky while its app
+ * banner shows, which [class*="smart-banner"] would otherwise read as
+ * "hide the whole page". <html> can't match: every rule is a descendant
+ * of it.
  */
 
 /* ---------------------------------------------------------------- *
@@ -181,7 +188,7 @@ html:not(.nmc-off):not(.nmc-off-cookie) :is(
     [id*="consent-banner" i],
     [class*="cookie-consent" i],
     [id*="cookie-consent" i]
-) {
+):not(body) {
     display: none !important;
 }
 
@@ -251,7 +258,7 @@ html:not(.nmc-off):not(.nmc-off-news) :is(
     [class*="signup-modal" i],     [id*="signup-modal" i],
     [class*="exit-intent" i],      [id*="exit-intent" i],
     [class*="exit-popup" i],       [id*="exit-popup" i]
-) {
+):not(body) {
     display: none !important;
 }
 
@@ -273,7 +280,7 @@ html:not(.nmc-off):not(.nmc-off-app) :is(
     [class*="get-the-app" i],  [id*="get-the-app" i],
     [class*="app-install" i],  [id*="app-install" i],
     [class*="app-interstitial" i]
-) {
+):not(body) {
     display: none !important;
 }
 
@@ -300,7 +307,7 @@ html:not(.nmc-off):not(.nmc-off-adblock) :is(
     [class*="adblocker-message" i],
     #adblock-blocker, #ab-message, .ab-detected, .adb-overlay,
     .blockadblock, #blockblock, .bab-overlay
-) {
+):not(body) {
     display: none !important;
 }
 
@@ -322,7 +329,7 @@ html:not(.nmc-off):not(.nmc-off-video) :is(
     .vdo-ai-floating, .vidazoo-floating, .anyclip-floating,
     .primis-floating, .taboola-floating, .outbrain-floating-player,
     .stn-video-player-floating, .stn-player-sticky
-) {
+):not(body) {
     display: none !important;
 }
 
@@ -352,7 +359,7 @@ html:not(.nmc-off):not(.nmc-off-login) :is(
     .authwall-join-form,
     /* Google Identity Services' auto-shown "One Tap" sign-in card. */
     #credential_picker_container
-) {
+):not(body) {
     display: none !important;
 }
 
@@ -376,6 +383,6 @@ html:not(.nmc-off):not(.nmc-off-ads) :is(
     .hotjar-survey, #_hj_feedback_container, .medallia-modal,
     #foresee-alert-container, .fsrOverlay, .fsrInvite,
     #usabilla_live_button_container, .usabilla-live-overlay
-) {
+):not(body) {
     display: none !important;
 }
